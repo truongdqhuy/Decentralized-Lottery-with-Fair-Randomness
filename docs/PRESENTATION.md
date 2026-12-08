@@ -266,7 +266,7 @@ For a real deployment, replace the classroom commit-reveal entropy model with a 
 
 ## Automated test suite
 
-**12 tests passing**
+**15 tests passing (12 contract tests and 3 wallet error tests)**
 
 Coverage includes:
 
@@ -295,7 +295,7 @@ Coverage includes:
 | Cancelled finalization | 30,939 |
 | Withdraw | 46,569 |
 
-Gas depends on storage state and operation size. It is the result of `gasUsed × effectiveGasPrice`, not a fixed ETH fee.
+Gas used depends on storage state and operation size. The ETH cost is `gasUsed × effectiveGasPrice`, not a fixed ETH fee.
 
 ---
 

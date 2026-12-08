@@ -113,7 +113,7 @@ A valid reveal immediately credits the wallet's single bond for withdrawal. If t
 
 ### 4. Finalize and collect
 
-After the reveal deadline, anyone can click **Finalize round**. If at least two wallets entered and every wallet revealed, the contract selects a winning ticket, credits the prize and credits the owner's fee. Connect each wallet and click **Collect** to withdraw its available credits.
+Once at least two wallets have entered and all have revealed, anyone can click **Finalize round**. Then the contract selects a winning ticket, credits the prize and credits the owner's fee. Connect each wallet and click **Collect** to withdraw its available credits.
 
 Example: wallet A owns 10 tickets and wallet B owns 5. The pot is **0.15 ETH**; A has 10 of the 15 ticket slots and B has 5. The winning wallet receives **0.147 ETH**, the owner receives **0.003 ETH**, and each player's **0.02 ETH bond** is credited separately. The winner can collect its prize and bond together.
 
@@ -135,16 +135,15 @@ Revealed bonds were already credited. A missing reveal forfeits the single bond 
 flowchart LR
   Owner -->|openRound| Commit[Commit: buyTickets]
   Commit -->|commit deadline| Reveal[Reveal: one secret per wallet]
-  Reveal -->|reveal deadline and finalize| Decision{Two wallets and all revealed?}
-  Decision -->|yes| Settled[Winner: 98 percent / Owner: 2 percent]
-  Decision -->|no| Cancelled[Claim all ticket payments]
+  Reveal -->|at least two wallets and all revealed| Settled[Winner: 98 percent / Owner: 2 percent]
+  Reveal -->|deadline passed and too few wallets or missing reveals| Cancelled[Claim all ticket payments]
   Reveal -->|return bond| Credits[Credit ledger]
   Settled --> Credits
   Cancelled --> Credits
   Credits -->|withdraw / Collect| Wallet
 ```
 
-Only `openRound` is owner-restricted. Ticket purchases, reveals, finalization, eligible refunds and withdrawals follow public rules. The owner cannot close an active round early, redraw it or change its terms.
+Only `openRound` is owner-restricted. Ticket purchases, reveals, finalization, eligible refunds and withdrawals follow public rules. The owner follows the same finalization rules as other wallets and cannot redraw or change the terms.
 
 | Function | Purpose |
 | --- | --- |
@@ -153,7 +152,7 @@ Only `openRound` is owner-restricted. Ticket purchases, reveals, finalization, e
 | `buyTickets(roundId, commitment, quantity)` | Purchase or top up tickets during Commit |
 | `buyTicket(roundId, commitment)` | One-ticket convenience entry point |
 | `reveal(roundId, secret)` | Verify a wallet's secret and credit its bond |
-| `finalize(roundId)` | Settle or cancel after the reveal deadline |
+| `finalize(roundId)` | Settle once at least two wallets entered and all revealed, or cancel an ineligible round after the reveal deadline |
 | `claimRefund(roundId)` | Credit all ticket payments for a cancelled round |
 | `withdraw(recipient)` | Transfer caller-owned credits to a recipient |
 | `getRound`, `getPlayers`, `getTicketOwners`, `tickets`, `credits` | Read round data, unique wallets, weighted entries and balances |
@@ -166,7 +165,7 @@ keccak256(abi.encode(contractAddress, chainId, roundId, player, bytes32Secret))
 
 Each valid reveal XORs `keccak256(abi.encode(player, secret))` into a running accumulator, independently of reveal order. The final hash binds the accumulator to this contract, chain and round. Its integer value modulo `totalTickets` selects an entry in `ticketOwners`, which contains one owner address per paid ticket. `getPlayers` contains unique wallets, not repeated ticket entries.
 
-Deadlines do not overlap: Commit uses `< commitDeadline`; Reveal uses `>= commitDeadline && < revealDeadline`; finalization uses `>= revealDeadline`. Contract checks remain authoritative if a stale UI or delayed signature crosses a deadline.
+Deadlines do not overlap: Commit uses `< commitDeadline`; Reveal uses `>= commitDeadline && < revealDeadline`. Anyone can finalize from `revealDeadline` onward, or during Reveal once at least two wallets have entered and all have revealed. Contract checks remain authoritative if a stale UI or delayed signature crosses a deadline.
 
 Important state changes emit events: `RoundOpened`, `TicketBought`, `TicketsBought`, `SecretRevealed`, `WinnerSelected`, `RoundCancelled`, `RefundClaimed` and `Withdrawal`.
 
@@ -186,7 +185,7 @@ Important state changes emit events: `RoundOpened`, `TicketBought`, `TicketsBoug
 npm.cmd test
 ```
 
-The captured suite has **12 passing tests**. Each test uses a fresh in-process Ganache 7.9.2 chain, independently of the desktop workspace. Coverage includes payouts/events/accounting, empty and single-wallet rounds, cancellation, multi-ticket weighted selection, top-ups, one bond per wallet, quantity limits, full ticket refunds, access control, bad payment, changed commitments, invalid/copied/repeated/late reveals, invalid finalization/refunds, failed transfers, reentrancy and old-round claims. More than three require/revert failure cases are covered.
+The current suite has **15 passing tests**. The 12 contract tests use fresh in-process Ganache 7.9.2 chains, independently of the desktop workspace. Three additional tests cover wallet error messages. Coverage includes payouts/events/accounting, empty and single-wallet rounds, cancellation, multi-ticket weighted selection, top-ups, one bond per wallet, quantity limits, full ticket refunds, access control, bad payment, changed commitments, invalid/copied/repeated/late reveals, invalid finalization/refunds, failed transfers, reentrancy and old-round claims. More than three require/revert failure cases are covered.
 
 - `docs/test-results.txt`: captured test output.
 - `docs/gas-results.json`: measured receipt `gasUsed`, scenario and compiler settings, including batch purchases and top-ups.
@@ -200,7 +199,7 @@ Ganache may print a Node-version-specific µWS warning and fall back to its Java
 | Command | Result |
 | --- | --- |
 | `npm.cmd run compile` | Compile the contracts |
-| `npm.cmd test` | Compile and run the Ganache tests |
+| `npm.cmd test` | Compile and run the contract and wallet error tests |
 | `npm.cmd run deploy` | Deploy a new contract to desktop Ganache and generate web configuration |
 | `npm.cmd run dev` | Start the local Vite web server |
 | `npm.cmd run build` | Build `dist/` and copy available deployment configuration |
@@ -217,8 +216,8 @@ The automated demo advances the desktop chain clock with `evm_increaseTime`, aff
 | `test/lottery.test.cjs` | Automated contract tests |
 | `scripts/deploy.cjs`, `scripts/demo.cjs` | Deployment and automated demo |
 | `index.html`, `frontend/` | Web app and wallet workflow |
-| `output/pdf/team7-project-report.pdf` | Six-page report with diagram, security and gas analysis |
-| `scripts/report.py` | Reproducible report source; requires ReportLab, pypdfium2 and Windows Arial fonts |
+| [team7-project-report.pdf](team7-project-report.pdf) | Submission report with cover, contents, contract diagram, security and gas analysis |
+| `scripts/report.py` | Generator for the original six-page layout in `output/pdf/` |
 | `docs/DEMO.md` | Ten-minute live demonstration guide |
 | `docs/test-results.txt`, `docs/gas-results.json` | Test and gas evidence |
 

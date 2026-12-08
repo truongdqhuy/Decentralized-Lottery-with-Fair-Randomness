@@ -1,12 +1,12 @@
 
 > team7-fair-lottery@1.0.0 test
-> npm run compile && mocha --timeout 30000 test/lottery.test.cjs
+> npm run compile && mocha --timeout 30000 "test/*.test.cjs"
 
 
 > team7-fair-lottery@1.0.0 compile
 > hardhat compile
 
-Compiled 1 Solidity file successfully (evm target: paris).
+Nothing to compile
 This version of µWS is not compatible with your Node.js build:
 
 Error: Cannot find module '../binaries/uws_win32_x64_137.node'
@@ -25,19 +25,24 @@ Falling back to a NodeJS implementation; performance may be degraded.
 
 
   FairLottery on Ganache
-    √ settles deterministically, returns bonds, charges exactly 2%, emits events, and withdraws (1137ms)
-    √ cancels a withheld reveal; refunds tickets once; slashes only the missing bond (843ms)
-    √ cancels empty and single-player rounds without locking funds (756ms)
-    √ rejects unauthorized opening, overlapping rounds and short windows (229ms)
-    √ rejects incorrect payments, empty commitments, duplicate entry and late purchases (289ms)
-    √ rejects early, wrong, missing, copied, repeated and late reveals (644ms)
-    √ rejects early/repeated finalization, invalid refunds and empty withdrawals (258ms)
-    √ preserves credits if recipient rejects payment and blocks reentrant withdrawal (894ms)
+    √ settles deterministically, returns bonds, charges exactly 2%, emits events, and withdraws (1157ms)
+    √ cancels a withheld reveal; refunds tickets once; slashes only the missing bond (876ms)
+    √ cancels empty and single-player rounds without locking funds (958ms)
+    √ rejects unauthorized opening, overlapping rounds and short windows (194ms)
+    √ rejects incorrect payments, empty commitments, duplicate entry and late purchases (304ms)
+    √ rejects early, wrong, missing, copied, repeated and late reveals (553ms)
+    √ rejects early/repeated finalization, invalid refunds and empty withdrawals (273ms)
+    √ preserves credits if recipient rejects payment and blocks reentrant withdrawal (853ms)
     √ keeps prior-round claims available after the next round opens and separates commitments (642ms)
-    √ weights each paid ticket equally, charges one bond per wallet and reveals once (1345ms)
-    √ refunds all purchased tickets on cancellation but forfeits only one missing bond (432ms)
-    √ rejects zero/excess quantities, changed commitments and a second bond on top-up (273ms)
+    √ weights each paid ticket equally, charges one bond per wallet and reveals once (1285ms)
+    √ refunds all purchased tickets on cancellation but forfeits only one missing bond (427ms)
+    √ rejects zero/excess quantities, changed commitments and a second bond on top-up (293ms)
+
+  wallet error messages
+    √ prefers the decoded contract revert over Ganache’s generic wrapper
+    √ explains common round-opening requirements when the RPC error is generic
+    √ preserves the pending MetaMask request guidance
 
 
-  12 passing (13s)
+  15 passing (13s)
 
