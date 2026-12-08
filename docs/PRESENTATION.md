@@ -1,222 +1,180 @@
-# FairDraw
+# FairDraw: 10-minute presentation
 
 ## Decentralized Lottery with Fair Randomness
 
 **Project 10 · Team 7**
+Trương Đức Quốc Huy · Trần Bảo Duy
 
-Trương Đức Quốc Huy — 29211154415  
-Trần Bảo Duy — 28211354517
+**Presentation length:** 10 minutes · **Slides:** 8
+**Project stack:** Solidity 0.8.24 · Hardhat · Ganache · ethers.js 6 · Vite · MetaMask
 
-> **Presentation length:** approximately 10 minutes  
-> **Environment:** Solidity 0.8.24, Hardhat, Ganache, ethers.js 6, Vite, MetaMask  
-> **Important:** This is an educational local-chain prototype. Use Ganache test ETH only.
+Use the bold bullets as slide content and the notes as the spoken explanation. Keep the diagrams and demo visuals simple; do not put private keys or secret backups on screen. This is an educational local-chain prototype. Use Ganache test ETH only.
 
----
+## Run of show
 
-## Presentation plan
-
-| Time | Section | Presenter |
-|---:|---|---|
-| 0:00–1:00 | Problem and project goal | Huy |
-| 1:00–2:30 | Commit–reveal model | Huy |
-| 2:30–5:30 | Buy tickets and reveal secrets | Huy |
-| 5:30–7:00 | Finalize, collect, and refund | Duy |
-| 7:00–8:30 | Results and gas evidence | Duy |
-| 8:30–10:00 | Security limits and conclusion | Both |
-
----
-
-# 1. The problem
-
-A lottery must answer three questions:
-
-- Was entry recorded fairly?
-- Can the result be verified?
-- Were prizes and fees paid according to the rules?
-
-Traditional or off-chain lotteries require players to trust an organizer, operator, or hidden random-number source.
-
-## Our solution
-
-**FairDraw records the complete round on Ethereum and lets any participant verify or finalize it.**
-
-```mermaid
-flowchart LR
-  A[Player] -->|Buy ticket| B[Solidity contract]
-  B -->|Public round data| C[Everyone can verify]
-  C --> D[Winner]
-  C --> E[Owner fee]
-  C --> F[Refunds if cancelled]
-```
-
-**Speaking point:** The contract does not hide the rules. Ticket ownership, deadlines, participation counts, payout credits, and round status are available on-chain.
+| Time | Slide | Presenter |
+|---|---|---|
+| 0:00–0:45 | 1. FairDraw at a glance | Huy |
+| 0:45–1:45 | 2. The trust problem | Huy |
+| 1:45–3:00 | 3. Rules and architecture | Huy |
+| 3:00–4:30 | 4. Commit–reveal randomness | Huy |
+| 4:30–5:45 | 5. Settlement and refunds | Duy |
+| 5:45–7:00 | 6. Walk through a round | Duy |
+| 7:00–9:15 | 7. Evidence and limitations | Duy |
+| 9:15–10:00 | 8. Takeaways | Both |
+| **Total** |  | **10:00** |
 
 ---
 
-# 2. Main features
+## Slide 1 — FairDraw at a glance
 
-| Feature | Rule |
-|---|---|
-| Ticket price | 0.01 ETH |
+**Time:** 0:00–0:45 · **Presenter:** Huy
+
+### On the slide
+
+- **A lottery whose rules and settlement are enforced by a smart contract**
+- Players buy weighted tickets, commit a private secret, then reveal it
+- The contract selects a ticket and credits the winner and owner
+- Project 10 · Team 7
+
+### Speaker notes
+
+“FairDraw is a small Ethereum lottery prototype. Instead of asking an operator to privately pick a winner and report the result, participants can inspect the contract’s rules and round data. We’ll show how ticket ownership, secret reveals, payouts, and cancellation fit together—and where this design still has limitations.”
+
+### Visual
+
+Show the web app or a simple flow: **Players → Lottery contract → Verifiable result**.
+
+---
+
+## Slide 2 — The trust problem
+
+**Time:** 0:45–1:45 · **Presenter:** Huy
+
+### On the slide
+
+- Can players verify that entries and the winning result follow published rules?
+- Can an operator change the result or withhold a payout?
+- A public ledger makes round state and contract actions inspectable
+- **Goal:** automate the rules; make successful and cancelled outcomes explicit
+
+### Speaker notes
+
+“A lottery needs more than a random-looking number: players need confidence that entries were recorded, the selection followed the rules, and funds were handled as promised. A blockchain makes transactions and contract state public, while the contract encodes the payout logic. That does not automatically make randomness perfect or prevent someone from refusing to reveal—that is why the protocol and its limitations both matter.”
+
+### Visual
+
+Contrast an opaque organizer-selected result with a public contract flow. Avoid claiming that blockchain alone guarantees fairness.
+
+---
+
+## Slide 3 — Rules and architecture
+
+**Time:** 1:45–3:00 · **Presenter:** Huy
+
+### On the slide
+
+| Rule | Default |
+|---|---:|
+| Ticket | 0.01 ETH |
 | Reveal bond | 0.02 ETH per wallet per round |
-| Winning share | 98% of ticket sales |
-| Owner fee | 2% of ticket sales |
-| Wallet limit | Up to 100 tickets |
-| Round limit | 1,000 tickets and 100 distinct wallets |
-| Minimum round | At least two wallets |
+| Successful-round split | 98% winner · 2% owner |
+| Limits | 100 tickets per wallet · 1,000 per round · 100 wallets |
+| Minimum successful participation | Two wallets; every participant reveals |
 
-Additional features:
+- **Owner:** may open a round
+- **Anyone:** may buy tickets, reveal, finalize, claim an eligible refund, or withdraw their credits
+- **Flow:** Commit → Reveal → Settle or Cancel → Withdraw
 
-- Multiple tickets per wallet
-- One bond and one reveal per wallet
-- Private 32-byte secret generated in the browser
-- Commitments bound to contract, chain, round, and wallet
-- Full ticket refunds for cancelled rounds
-- Pull-based withdrawals
-- Archived round lookup and old-round refund claims
-- Owner controls limited to opening rounds
+### Speaker notes
+
+“The ticket price and bond are separate. A player pays one bond on their first purchase in a round; later ticket top-ups reuse the original commitment and do not require another bond. Ticket slots are weighted equally, so buying more tickets gives a wallet more chances. The owner can open rounds but does not choose the winner or control other users’ withdrawals.”
+
+### Visual
+
+Show a four-step lifecycle arrow. Point out that the 2% fee applies to successful ticket sales, not cancelled rounds.
 
 ---
 
-# 3. Commit–reveal randomness
+## Slide 4 — Commit–reveal randomness
 
-```mermaid
-flowchart TD
-  A[Commit window] --> B[Wallet buys tickets]
-  B --> C[Wallet stores commitment]
-  C --> D[Reveal window]
-  D --> E[Wallet reveals private secret]
-  E --> F[Contract checks commitment]
-  F --> G{Two wallets and all revealed?}
-  G -->|Yes| H[Winner + owner fee]
-  G -->|No| I[Cancelled round + refunds]
-```
+**Time:** 3:00–4:30 · **Presenter:** Huy
 
-## Commitment
+### On the slide
 
-Each secret is committed with:
+1. **Commit:** each wallet submits a hash with its ticket purchase
+2. **Reveal:** each wallet later reveals its private 32-byte secret
+3. **Verify:** the contract recomputes the commitment
+4. **Combine:** valid reveals contribute to the round entropy
+5. **Select:** the final hash maps to one paid ticket slot
 
 ```text
-keccak256(contract, chainId, roundId, wallet, secret)
+commitment = keccak256(contract, chain, round, wallet, secret)
+entropy    = XOR of keccak256(wallet, secret) for valid reveals
+winner     = ticketOwners[finalHash modulo totalTickets]
 ```
 
-This prevents:
+### Speaker notes
 
-- Revealing the secret before ticket purchase
-- Copying commitments to another contract or chain
-- Copying one player's commitment to another wallet
-- Using the same commitment for a different round
+“The commitment binds a secret to this contract, chain, round, and wallet. That makes a reveal difficult to copy into another context, and it lets the contract check that the secret matches the earlier commitment. Each valid reveal contributes to an XOR accumulator; XOR makes the combined value independent of reveal order. The selected index addresses an array with one entry per paid ticket, which is how ticket quantity becomes winning weight.”
 
-## Entropy combination
+“A commitment is not a guarantee that a player will reveal. If someone withholds a secret, the round can be cancelled rather than drawing from selectively incomplete reveals.”
 
-```text
-entropy = XOR(keccak256(wallet, secret))
-finalRandom = keccak256(contract, chainId, roundId, entropy)
-winner = ticketOwners[finalRandom modulo totalTickets]
-```
+### Visual
 
-**Speaking point:** XOR makes the result independent of reveal order. Reveal order should not decide the winner.
+Animate **secret → commitment hash → later reveal → verified contribution**. Do not display actual demo secrets.
 
 ---
 
-# 4. Live demo: opening and buying
+## Slide 5 — Settlement and refunds
 
-## Before the demo
+**Time:** 4:30–5:45 · **Presenter:** Duy
 
-1. Start Ganache on `127.0.0.1:7545`.
-2. Deploy the contract.
-3. Import three throwaway Ganache accounts into MetaMask.
-4. Connect account 0 to open the round.
-5. Use 120-second Commit and Reveal windows.
+### On the slide
 
-## Show the on-chain flow
+- **Successful round:** at least two participating wallets and all have revealed
+- **Winner:** 98% of ticket sales · **Owner:** 2% fee
+- **Cancelled round:** fewer than two wallets or at least one missing reveal
+- **Refund:** each ticket buyer can claim all their ticket payments
+- **Bond:** credited after a valid reveal; a missing revealer’s bond is forfeited when a refund is claimed
+- Credits are withdrawn separately using pull payments
 
-```mermaid
-sequenceDiagram
-  participant Owner
-  participant Player1
-  participant Player2
-  participant Contract
+### Speaker notes
 
-  Owner->>Contract: openRound(120, 120)
-  Player1->>Contract: buy 3 tickets + bond
-  Player2->>Contract: buy 1 ticket + bond
-  Player1->>Contract: reveal secret
-  Player2->>Contract: reveal secret
-  Contract->>Contract: verify and choose ticket
-```
+“For example, with two 0.01 ETH tickets, the ticket pot is 0.02 ETH. The winner is credited 0.0196 ETH and the owner 0.0004 ETH; reveal bonds are accounted for separately. If a round cancels, ticket buyers claim their full ticket payments and there is no ticket-sale fee. A non-revealer’s bond is credited to the owner when that player claims a refund. Credits are not sent as part of settlement: each account withdraws its own balance later.”
 
-Example:
+“Anyone can finalize after the reveal deadline. If at least two wallets have all revealed, the contract also permits early finalization.”
 
-- Player 1 buys 3 tickets: 0.03 ETH in the pot plus 0.02 ETH bond
-- Player 2 buys 1 ticket: 0.01 ETH in the pot plus 0.02 ETH bond
-- Total pot: 0.04 ETH
-- Winner receives: 0.0392 ETH
-- Owner receives: 0.0008 ETH
-- Bonds: credited separately and withdrawn with `Collect`
+### Visual
 
-**What to show:**
-
-- MetaMask transaction confirmation
-- Ticket quantity and cost
-- Downloaded secret backup
-- TicketBought event
-- Transaction visible in Ganache
+Use two branches: **all reveal → prize + fee credits** and **missing reveal / too few wallets → cancellation + ticket refunds**.
 
 ---
 
-# 5. Live demo: reveal and finalize
+## Slide 6 — Walk through a round
 
-## Reveal phase
+**Time:** 5:45–7:00 · **Presenter:** Duy
 
-Each wallet reveals exactly once.
+### On the slide
 
-- The contract checks the wallet, round, commitment, and secret.
-- A valid reveal credits the wallet's one 0.02 ETH bond.
-- The UI separately shows revealed wallets and participating wallets.
+1. Owner opens a round with commit and reveal windows
+2. Two wallets buy tickets; each saves its own secret backup
+3. Both wallets reveal before the deadline
+4. Anyone finalizes; show the selected wallet and credited balances
+5. Each account collects its available credits
 
-## Successful result
+- UI: Vite + ethers.js + MetaMask
+- Local chain: Ganache · Contract events and round data are inspectable
 
-The contract requires:
+### Speaker notes
 
-1. Reveal deadline not yet? It may finalize early once every wallet has revealed.
-2. At least two distinct wallets participated.
-3. Every participating wallet revealed.
-4. The round is still open.
+“Here is the player experience. The owner opens a round, then each player buys tickets from a separate wallet and keeps their secret backup private. During Reveal, each wallet submits its secret once for all of its tickets. After a successful finalization, the page shows the winner and credits; the winner and owner can collect those credits. We can also inspect the transactions and emitted events in Ganache.”
 
-If these conditions hold:
+For a live demo, use a prepared local round or captured transaction evidence so the presentation does not depend on waiting for real-time deadlines. If showing a previous run, identify it as captured evidence rather than a live MetaMask transaction.
 
-- One paid ticket slot is selected.
-- The wallet owning that slot wins 98% of the pot.
-- The owner receives 2%.
-- Winner and owner balances become withdrawable credits.
+### Visual
 
-**What to show:** winner address, owner fee, winner credit, and successful withdrawal.
-
----
-
-# 6. Cancellation and refund
-
-A round cancels if it has fewer than two wallets or a wallet does not reveal.
-
-```mermaid
-flowchart LR
-  A[Reveal deadline passed] --> B[Finalize round]
-  B --> C{All wallets revealed?}
-  C -->|Yes| D[Settle prize and fee]
-  C -->|No| E[Cancel round]
-  E --> F[Wallet claims ticket refund]
-  F --> G[Collect available credit]
-```
-
-For one wallet that did not reveal:
-
-- Ticket payment is refunded
-- That wallet's reveal bond is forfeited
-- The owner receives the bond
-- No draw fee is charged
-
-**Important:** passing a deadline does not immediately change the on-chain round. Anyone must call `Finalize round`.
+Show the app’s round state, two wallet entries, reveal status, and final result. Keep MetaMask keys and secret backup contents off screen.
 
 ---
 
@@ -266,7 +224,7 @@ For a real deployment, replace the classroom commit-reveal entropy model with a 
 
 ## Automated test suite
 
-**15 tests passing (12 contract tests and 3 wallet error tests)**
+**12 tests passing**
 
 Coverage includes:
 
@@ -295,7 +253,7 @@ Coverage includes:
 | Cancelled finalization | 30,939 |
 | Withdraw | 46,569 |
 
-Gas used depends on storage state and operation size. The ETH cost is `gasUsed × effectiveGasPrice`, not a fixed ETH fee.
+Gas depends on storage state and operation size. It is the result of `gasUsed × effectiveGasPrice`, not a fixed ETH fee.
 
 ---
 
